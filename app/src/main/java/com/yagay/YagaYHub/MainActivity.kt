@@ -1175,6 +1175,39 @@ private fun HubScreen(
     val appGridState = rememberLazyGridState()
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
+    val exportYSuite = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) scope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bindings = JSONArray()
+                    loadAllChatBindings(context).forEach { binding ->
+                        val parsed = Uri.parse(binding.url)
+                        if (parsed.scheme == "https" && parsed.host == "chatgpt.com" &&
+                            parsed.userInfo == null && parsed.port == -1) {
+                            val clean = parsed.buildUpon().clearQuery().fragment(null).build()
+                            bindings.put(JSONObject().put("repoKey", binding.repoKey)
+                                .put("title", binding.title).put("url", clean.toString()))
+                        }
+                    }
+                    val sort = loadSortMode(context).name
+                    val settings = JSONObject()
+                    if (sort == "NAME") {
+                        settings.put("sort_mode", sort)
+                        settings.put("sort_ascending", context.getSharedPreferences(TOKEN_PREFS, Context.MODE_PRIVATE)
+                            .getBoolean(SORT_ASCENDING, true))
+                    }
+                    val document = JSONObject().put("schema", 1).put("format", "yagayhub-ysuite")
+                        .put("bindings_v2", bindings).put("settings", settings).toString(2)
+                    check(document.toByteArray(Charsets.UTF_8).size <= 1_000_000 && bindings.length() <= 2000)
+                    val output = context.contentResolver.openOutputStream(uri) ?: error("Cannot open document")
+                    output.use { it.write(document.toByteArray(Charsets.UTF_8)) }
+                }.isSuccess
+            }
+            Toast.makeText(context, if (saved) "已导出 YSuite 迁移文件" else "没有导出 YSuite 迁移文件", Toast.LENGTH_SHORT).show()
+        }
+    }
     val directoryPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
@@ -2459,6 +2492,7 @@ private fun HubScreen(
                 githubToken = ""
                 Toast.makeText(context, "GitHub Token 已清除", Toast.LENGTH_SHORT).show()
             },
+            onExportYSuite = { exportYSuite.launch("YagaYHub-YSuite-migration.json") },
             onChooseDownloadDirectory = {
                 directoryPicker.launch(null)
             },
@@ -2638,6 +2672,7 @@ private fun GitHubSettingsDialog(
     onDismiss: () -> Unit,
     onSaveToken: (String) -> Unit,
     onClearToken: () -> Unit,
+    onExportYSuite: () -> Unit,
     onChooseDownloadDirectory: () -> Unit,
     onResetDownloadDirectory: () -> Unit,
     onRootCleanupChanged: (Boolean) -> Unit,
@@ -2671,6 +2706,9 @@ private fun GitHubSettingsDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                TextButton(onClick = onExportYSuite) {
+                    Text("导出到 YSuite（不含登录凭证）")
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     TextButton(onClick = onChooseDownloadDirectory) {
                         Text("选择目录")

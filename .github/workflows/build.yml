@@ -3,7 +3,7 @@ name: Build APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, "maintenance/ysuite-binding-export" ]
   pull_request:
     branches: [ main ]
 
@@ -27,8 +27,8 @@ jobs:
 
       - name: Build arm64-v8a debug APK
         env:
-          YAGAY_GITHUB_CLIENT_ID: ${{ secrets.YAGAY_GITHUB_CLIENT_ID }}
-          YAGAY_GITHUB_CLIENT_SECRET: ${{ secrets.YAGAY_GITHUB_CLIENT_SECRET }}
+          YAGAY_GITHUB_CLIENT_ID: ${{ github.ref == 'refs/heads/main' && secrets.YAGAY_GITHUB_CLIENT_ID || '' }}
+          YAGAY_GITHUB_CLIENT_SECRET: ${{ github.ref == 'refs/heads/main' && secrets.YAGAY_GITHUB_CLIENT_SECRET || '' }}
         run: gradle --no-daemon -PciArm64Only=true assembleDebug
 
       - name: Prepare fixed APK name
