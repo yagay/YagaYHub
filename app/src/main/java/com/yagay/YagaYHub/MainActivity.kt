@@ -150,6 +150,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(com.yagay.common.sdk.plugin.YPluginRuntime.wrap(base))
+    }
+
     private var chatBindingRevision by mutableIntStateOf(0)
     private var quickChatBindingRequest by mutableStateOf<QuickChatBindingRequest?>(null)
 
